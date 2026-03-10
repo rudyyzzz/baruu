@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuis tidur dan Main</title>
+
+<style>
+body{
+margin:0;
+padding:0;
+overflow:hidden;
+background:linear-gradient(-45deg,#ee7752,#e73c7e,#23a6d5,#23d5ab,#f093fb,#96c93d);
+background-size:400% 400%;
+animation:rainbow 15s ease infinite;
+font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+height:100vh;
+color:#333;
+}
+
+@keyframes rainbow{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+canvas{
+position:absolute;
+top:0;
+left:0;
+z-index:1;
+}
+
+.ui-container{
+position:relative;
+z-index:10;
+text-align:center;
+background:rgba(255,255,255,0.9);
+padding:30px;
+border-radius:20px;
+box-shadow:0 8px 32px rgba(31,38,135,0.37);
+max-width:90%;
+width:400px;
+backdrop-filter:blur(10px);
+}
+
+.progress-bar{
+width:100%;
+height:10px;
+background:#eee;
+border-radius:5px;
+margin-bottom:20px;
+overflow:hidden;
+}
+
+.progress-fill{
+height:100%;
+background:#23a6d5;
+width:0%;
+transition:width .3s;
+}
+
+.question-title{
+font-weight:bold;
+font-size:18px;
+margin-bottom:20px;
+display:block;
+}
+
+.options label{
+display:block;
+margin:10px 0;
+cursor:pointer;
+padding:12px;
+border-radius:8px;
+border:2px solid transparent;
+}
+
+.options label:hover{
+background:rgba(0,0,0,0.05);
+}
+
+.options label.selected{
+border-color:#23a6d5;
+background:rgba(35,166,213,0.1);
+}
+
+input[type="radio"]{
+display:none;
+}
+
+button{
+padding:15px 40px;
+font-size:18px;
+background:#23a6d5;
+color:white;
+border:none;
+border-radius:50px;
+cursor:pointer;
+width:100%;
+margin-top:20px;
+font-weight:bold;
+}
+
+button:disabled{
+background:#ccc;
+cursor:not-allowed;
+}
+
+.hidden{
+display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="ui-container">
+
+<div class="progress-bar">
+<div class="progress-fill" id="progressFill"></div>
+</div>
+
+<div id="quizContainer">
+<h2 id="questionNumber">Soal 1</h2>
+
+<div class="question-box">
+<span class="question-title" id="questionText"></span>
+
+<div class="options" id="optionsContainer">
+</div>
+</div>
+
+<button id="nextBtn" onclick="nextQuestion()" disabled>Selanjutnya</button>
+</div>
+
+<div id="resultContainer" class="hidden">
+<h2>Hasil Tes Kamu</h2>
+<div id="result"></div>
+<button id="submitBtn" onclick="submitQuiz()">Kirim Hasil ke WA</button>
+</div>
+
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+// --- NAGA ---
+let dragon={
+angle:0,
+speed:0.015,
+radiusX:0,
+radiusY:0,
+centerX:0,
+centerY:0
+};
+
+function initDragon(){
+dragon.radiusX=canvas.width*0.35;
+dragon.radiusY=canvas.height*0.3;
+dragon.centerX=canvas.width/2;
+dragon.centerY=canvas.height/2;
+}
+
+function drawDragon(){
+let x=dragon.centerX+Math.cos(dragon.angle)*dragon.radiusX;
+let y=dragon.centerY+Math.sin(dragon.angle)*dragon.radiusY;
+
+// Hitung sudut rotasi agar naga menghadap arah gerak
+let moveAngle=dragon.angle+Math.PI/2;
+
+ctx.save();
+ctx.translate(x,y);
+ctx.rotate(moveAngle);
+
+// Badan Naga (Hijau)
+ctx.fillStyle="#00FF00";
+ctx.beginPath();
+ctx.ellipse(0,0,40,15,0,0,Math.PI*2);
+ctx.fill();
+
+// Kepala Naga (Hijau Tua)
+ctx.fillStyle="#006400";
+ctx.beginPath();
+ctx.arc(35,0,12,0,Math.PI*2);
+ctx.fill();
+
+// Mata Naga (Merah)
+ctx.fillStyle="red";
+ctx.beginPath();
+ctx.arc(40,-3,3,0,Math.PI*2);
+ctx.fill();
+
+// Sayap (Merah)
+ctx.fillStyle="#FF0000";
+ctx.beginPath();
+ctx.moveTo(-10,0);
+ctx.lineTo(-30,-20);
+ctx.lineTo(10,0);
+ctx.fill();
+
+ctx.beginPath();
+ctx.moveTo(-10,0);
+ctx.lineTo(-30,20);
+ctx.lineTo(10,0);
+ctx.fill();
+
+// Ekor Naga
+ctx.beginPath();
+ctx.moveTo(-40,0);
+ctx.quadraticCurveTo(-60,10,-70,0);
+ctx.lineWidth=5;
+ctx.strokeStyle="#00FF00";
+ctx.stroke();
+
+ctx.restore();
+}
+
+function updateDragon(){
+dragon.angle+=dragon.speed;
+}
+
+// --- QUIZ LOGIC ---
+const myNumber="628123456789";
+
+const questions=[
+
+{
+text:"Kalau ada teman tidur kamu tidur juga?",
+options:[
+{text:"A. Langsung join!",score:3},
+{text:"B. Mungkin nanti",score:2},
+{text:"C. Tidak dulu",score:1}
+]
+},
+
+{
+text:"Seberapa sering kamu tidur di sekolah?",
+options:[
+{text:"A. Setiap hari",score:3},
+{text:"B. Kadang",score:2},
+{text:"C. Jarang",score:1}
+]
+},
+
+{
+text:"Kalau teman baru ajak main?",
+options:[
+{text:"A. Join saja",score:3},
+{text:"B. Lihat dulu",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"Kamu suka jalan jalan?",
+options:[
+{text:"A. Suka banget",score:3},
+{text:"B. Kadang",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"Kalau ada ajakan mabar ikut?",
+options:[
+{text:"A. Ikut!",score:3},
+{text:"B. Mungkin",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"sekolah penting buat kamu?",
+options:[
+{text:"A. Penting banget",score:3},
+{text:"B. Lumayan",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"Kalau ada sekolah Roblox?",
+options:[
+{text:"A. Langsung coba",score:3},
+{text:"B. Lihat dulu",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"Suka join tidur?",
+options:[
+{text:"A. Iya",score:3},
+{text:"B. Kadang",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"Kalau diajak main?",
+options:[
+{text:"A. Pasti join",score:3},
+{text:"B. Mungkin",score:2},
+{text:"C. Tidak",score:1}
+]
+},
+
+{
+text:"jika kamu lagi main dan di suruh presentasi apakah maju?",
+options:[
+{text:"A. Iya!",score:3},
+{text:"B. Mungkin",score:2},
+{text:"C. Tidak",score:1}
+]
+}
+
+];
+
+let currentQuestionIndex=0;
+let totalScore=0;
+let selectedScore=0;
+
+const questionNumberEl=document.getElementById("questionNumber");
+const questionTextEl=document.getElementById("questionText");
+const optionsContainer=document.getElementById("optionsContainer");
+const nextBtn=document.getElementById("nextBtn");
+const progressFill=document.getElementById("progressFill");
+const quizContainer=document.getElementById("quizContainer");
+const resultContainer=document.getElementById("resultContainer");
+const resultDiv=document.getElementById("result");
+const submitBtn=document.getElementById("submitBtn");
+
+function renderQuestion(){
+
+const question=questions[currentQuestionIndex];
+
+const progress=((currentQuestionIndex)/questions.length)*100;
+progressFill.style.width=progress+"%";
+
+questionNumberEl.textContent="Soal "+(currentQuestionIndex+1)+" dari "+questions.length;
+questionTextEl.textContent=question.text;
+
+optionsContainer.innerHTML="";
+
+question.options.forEach(opt=>{
+
+const label=document.createElement("label");
+
+label.innerHTML=`
+<input type="radio" name="option">
+${opt.text}
+`;
+
+label.onclick=()=>selectOption(label,opt.score);
+
+optionsContainer.appendChild(label);
+
+});
+
+nextBtn.disabled=true;
+
+}
+
+function selectOption(label,score){
+
+const allLabels=optionsContainer.querySelectorAll("label");
+allLabels.forEach(l=>l.classList.remove("selected"));
+
+label.classList.add("selected");
+
+selectedScore=score;
+
+nextBtn.disabled=false;
+
+}
+
+function nextQuestion(){
+
+totalScore+=selectedScore;
+
+currentQuestionIndex++;
+
+if(currentQuestionIndex<questions.length){
+
+renderQuestion();
+
+}else{
+
+showResult();
+
+}
+
+}
+
+function showResult(){
+
+quizContainer.classList.add("hidden");
+resultContainer.classList.remove("hidden");
+
+const maxScore=questions.length*3;
+const percentage=Math.round((totalScore/maxScore)*100);
+
+let message="";
+
+if(percentage>90) message="WOW! Kamu LEGENDA MALAS!";
+else if(percentage>70) message="Keren! Kamu Mantap!";
+else if(percentage>40) message="Lumayan!";
+else message="Coba lagi!";
+
+resultDiv.innerHTML=percentage+"%<br>"+message;
+
+}
+
+function submitQuiz(){
+
+if(localStorage.getItem("quizTaken")==="true"){
+alert("Kamu sudah pernah tes!");
+return;
+}
+
+const maxScore=questions.length*3;
+const percentage=Math.round((totalScore/maxScore)*100);
+
+const waMessage=`Halo ini hasil kuis TIDUR saya:%0A${percentage}%`;
+
+const waLink=`https://wa.me/${myNumber}?text=${waMessage}`;
+
+window.open(waLink,"_blank");
+
+submitBtn.disabled=true;
+submitBtn.innerText="Sudah Dikirim";
+
+localStorage.setItem("quizTaken","true");
+
+}
+
+function animate(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+updateDragon();
+drawDragon();
+
+requestAnimationFrame(animate);
+
+}
+
+window.addEventListener("resize",()=>{
+
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+initDragon();
+
+});
+
+renderQuestion();
+initDragon();
+animate();
+
+</script>
+
+</body>
+</html>
